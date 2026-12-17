@@ -1,10 +1,13 @@
 import AVFoundation
 import Foundation
 
+// Started as `silencecut` or with a command (see CLI.swift): the command-line tool.
 // `SilenceCut --selftest <input> <output>` exercises import → silence removal → split →
 // layering → export without the UI. Otherwise launch the app.
 let args = CommandLine.arguments
-if let i = args.firstIndex(of: "--selftest"), args.count > i + 2 {
+if CLI.shouldHandle(args) {
+    CLI.start(args)
+} else if let i = args.firstIndex(of: "--selftest"), args.count > i + 2 {
     let input = URL(fileURLWithPath: args[i + 1])
     let output = URL(fileURLWithPath: args[i + 2])
     Task { @MainActor in

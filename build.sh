@@ -1,12 +1,21 @@
 #!/bin/zsh
-# Builds SilenceCut.app in ./build and (optionally) installs it to /Applications with --install.
+# Builds SilenceCut.app and the `silencecut` command-line tool (universal: Apple Silicon + Intel) in ./build.
+#   ./build.sh                 build only
+#   ./build.sh --install       also copy SilenceCut.app to /Applications
+#   ./build.sh --install-cli   also copy `silencecut` to /usr/local/bin (or ~/.local/bin if that isn't writable)
 set -e
 cd "$(dirname "$0")"
-swift build -c release
+ARCHS=(--arch arm64 --arch x86_64)
+swift build -c release "${ARCHS[@]}"
+BIN="$(swift build -c release "${ARCHS[@]}" --show-bin-path)/SilenceCut"
 APP=build/SilenceCut.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/SilenceCut "$APP/Contents/MacOS/SilenceCut"
+cp "$BIN" "$APP/Contents/MacOS/SilenceCut"
+
+# The same binary is the command-line tool when it is called `silencecut`.
+cp "$BIN" build/silencecut
+codesign --force --sign - build/silencecut
 
 TMP=$(mktemp -d)
 swift scripts/make_icon.swift "$TMP"
@@ -24,8 +33,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>SilenceCut</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>1.1.0</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.video</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -44,9 +53,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 codesign --force --deep --sign - "$APP"
-echo "Built $APP"
-if [[ "$1" == "--install" ]]; then
-  rm -rf /Applications/SilenceCut.app
-  cp -R "$APP" /Applications/
-  echo "Installed to /Applications/SilenceCut.app"
-fi
+echo "Built $APP and build/silencecut"
+for arg in "$@"; do
+  case "$arg" in
+    --install)
+      rm -rf /Applications/SilenceCut.app
+      cp -R "$APP" /Applications/
+      echo "Installed /Applications/SilenceCut.app"
+      ;;
+    --install-cli)
+      DEST=/usr/local/bin
+      [[ -w "$DEST" ]] || { DEST="$HOME/.local/bin"; mkdir -p "$DEST"; }
+      cp build/silencecut "$DEST/silencecut"
+      echo "Installed $DEST/silencecut"
+      [[ ":$PATH:" == *":$DEST:"* ]] || echo "Note: add $DEST to your PATH"
+      ;;
+  esac
+done

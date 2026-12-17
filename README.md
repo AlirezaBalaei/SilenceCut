@@ -1,6 +1,7 @@
 # SilenceCut
 
-A simple video editor for **macOS** and **Android** that removes the silent parts of a video in one click.
+A simple video editor for **macOS** and **Android** that removes the silent parts of a video in one click,
+plus a **command-line tool** (`silencecut`) so scripts and AI agents can do the same.
 
 - Layers, with a picture strip and an **audio bar** under every clip so you can see where the talking is
 - **Remove silent parts** of a clip or a whole layer, keeping a margin of silence before and after speech (set in Settings)
@@ -17,9 +18,40 @@ The app isn't notarized by Apple, so the first time, right-click it and choose *
 **Android** (Android 10 or later): download `SilenceCut.apk` on your phone and tap it.
 Allow "Install unknown apps" for your browser or file manager when asked.
 
+**Command line** (macOS 14 or later, Apple Silicon and Intel):
+
+```sh
+curl -fsSL https://github.com/AlirezaBalaei/SilenceCut/releases/latest/download/silencecut-macos.zip -o /tmp/silencecut.zip
+unzip -o /tmp/silencecut.zip -d /usr/local/bin    # or any folder on your PATH, e.g. ~/.local/bin
+silencecut --version
+```
+
+(If you download the zip in a browser instead, macOS may block the binary once: run
+`xattr -d com.apple.quarantine /usr/local/bin/silencecut`.)
+
+## Command-line tool
+
+```sh
+silencecut remove-silence talk.mp4                      # → "talk (edited).mp4", same format as the input
+silencecut remove-silence talk.mp4 -o out.mp4 --threshold -35 --margin 0.25 --min-silence 0.8
+silencecut detect talk.mp4 --json                       # preview the cuts, writes nothing
+silencecut waveform talk.mp4 --step 1                   # loudness over time (the audio bar)
+silencecut cut talk.mp4 --remove 0-12.5 --keep-gaps     # split + delete ranges
+silencecut render project.json -o final.mp4             # layers, moved clips, per-layer silence removal
+silencecut info talk.mp4                                # the format an export copies
+```
+
+Every command has `--help`, `--json` output and clear exit codes. The full manual (all options, the
+project JSON format, recipes) is in [docs/CLI.md](docs/CLI.md) and in the tool itself: `silencecut manual`.
+
+**For AI agents:** run `silencecut manual` once, then use `--json --quiet`. Results are on stdout, progress
+on stderr. Use `detect` to tune `--threshold` before exporting, and `--dry-run --project-out plan.json` +
+`render` for edits beyond silence removal.
+
 ## Mac
 
-Build with the Xcode Command Line Tools: `./build.sh` creates `build/SilenceCut.app`, `./build.sh --install` copies it to /Applications.
+Build with the Xcode Command Line Tools: `./build.sh` creates `build/SilenceCut.app` and `build/silencecut`.
+`./build.sh --install` copies the app to /Applications, `./build.sh --install-cli` copies the command-line tool to /usr/local/bin.
 
 | Action | How |
 |---|---|
