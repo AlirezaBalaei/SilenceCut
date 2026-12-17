@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- waveform with the silent middle cut out -->
+    <path android:fillColor="#4CD982" android:pathData="M27,48h3v12h-3z M32,42h3v24h-3z M37,37h3v34h-3z M42,44h3v20h-3z M47,40h3v28h-3z"/>
+    <path android:fillColor="#5A9EFF" android:pathData="M60,44h3v20h-3z M65,36h3v36h-3z M70,41h3v26h-3z M75,46h3v16h-3z M80,49h3v10h-3z"/>
+    <path android:fillColor="#FF453A" android:pathData="M52.5,30h2v48h-2z M56.5,30h2v48h-2z"/>
+</vector>
