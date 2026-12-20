@@ -141,9 +141,9 @@ enum Commands {
             let url = URL(fileURLWithPath: (p as NSString).expandingTildeInPath).standardizedFileURL
             guard FileManager.default.fileExists(atPath: url.path) else { throw CLIError.input("File not found: \(p)") }
             do {
-                items.append(try await MediaItem.load(url: url))
+                items.append(try await MediaItem.load(url: url) { console.info($0) })
             } catch {
-                throw CLIError.input("Could not open \(p): \(error.localizedDescription) (SilenceCut reads the formats macOS can play: MP4, MOV, M4V, …)")
+                throw CLIError.input("Could not open \(p): \(error.localizedDescription)")
             }
         }
         return items
@@ -172,14 +172,17 @@ enum Commands {
         let console = Console(quiet: true, json: a.has("--json"))
         let items = try await load(a.positional, console: console)
         let text = items.map { m in
-            var lines = ["\(m.url.path)", "  duration  \(CLITime.format(m.duration)) (\(String(format: "%.3f", m.duration)) s)"]
+            var lines = ["\(m.originalURL.path)", "  duration  \(CLITime.format(m.duration)) (\(String(format: "%.3f", m.duration)) s)"]
             if let v = m.video {
                 lines.append("  video     \(v.summary)\(rotation(v) != 0 ? " · rotated \(rotation(v))°" : "")")
             } else {
                 lines.append("  video     none (SilenceCut can analyze this file but only exports files with video)")
             }
             lines.append("  audio     \(m.audio?.summary ?? "none (nothing to detect silence in)")")
-            lines.append("  container \(m.fileExtension.uppercased())")
+            lines.append("  container \(m.sourceExtension.uppercased())")
+            if m.isConverted {
+                lines.append("  converted \(m.url.path) (cached MP4 that SilenceCut edits)")
+            }
             lines.append("  export    \(m.formatSummary)")
             return lines.joined(separator: "\n")
         }.joined(separator: "\n\n")
@@ -194,9 +197,11 @@ enum Commands {
 
     static func describe(_ m: MediaItem) -> [String: Any] {
         var d: [String: Any] = [
-            "path": m.url.path, "name": m.name, "container": m.fileExtension,
+            "path": m.originalURL.path, "name": m.name, "container": m.sourceExtension,
             "duration": round3(m.duration), "exportSummary": m.formatSummary,
+            "exportContainer": m.fileExtension,
         ]
+        if m.isConverted { d["convertedPath"] = m.url.path }
         if let v = m.video {
             let up = v.uprightSize
             var vd: [String: Any] = [
@@ -277,7 +282,7 @@ enum Commands {
         \(String(format: "%.2f s → %.2f s (removes %.2f s in %d cuts)", m.duration, resultDuration, removed, cuts.count))
         """
         console.result(text: text, json: [
-            "file": m.url.path, "duration": round3(m.duration), "within": ["start": round3(s), "end": round3(e)],
+            "file": m.originalURL.path, "duration": round3(m.duration), "within": ["start": round3(s), "end": round3(e)],
             "settings": settingsJSON(settings), "silences": rows(silences), "cuts": rows(cuts), "keep": rows(keep),
             "removedDuration": round3(removed), "resultDuration": round3(resultDuration), "cutCount": cuts.count,
         ])
@@ -328,7 +333,7 @@ enum Commands {
             return "\(CLITime.format(t))  \(String(format: "%6.1f", db)) dB  \(bar)\(db < threshold ? "  silent" : "")"
         }.joined(separator: "\n")
         console.result(text: "\(m.name): peak loudness per \(step) s (█ = louder than \(Int(threshold)) dB, ░ = silent)\n" + text, json: [
-            "file": m.url.path, "step": round3(step), "from": round3(from), "to": round3(to), "thresholdDB": round3(threshold),
+            "file": m.originalURL.path, "step": round3(step), "from": round3(from), "to": round3(to), "thresholdDB": round3(threshold),
             "times": times, "db": levels.map { NSDecimalNumber(string: String(format: "%.1f", $0)) }, "silent": levels.map { $0 < threshold },
         ])
     }
@@ -389,7 +394,7 @@ enum Commands {
 
         let outDuration = TimelineOps.duration(layers)
         var summary: [String: Any] = [
-            "command": command, "inputs": items.map { $0.url.path }, "originalDuration": round3(total),
+            "command": command, "inputs": items.map { $0.originalURL.path }, "originalDuration": round3(total),
             "outputDuration": round3(outDuration), "removedDuration": round3(total - outDuration),
             "removedBySilence": round3(silenceRemoved), "removedByRanges": round3(cutByRanges),
             "silenceCuts": silenceCuts, "segments": segments(layers, media), "format": format.formatSummary,
@@ -419,7 +424,7 @@ enum Commands {
     static func segments(_ layers: [Layer], _ media: [UUID: MediaItem]) -> [[String: Any]] {
         layers.enumerated().flatMap { li, l in
             l.clips.sorted { $0.start < $1.start }.map { c -> [String: Any] in
-                ["layer": li, "source": media[c.mediaID]?.url.path ?? "", "in": round3(c.sourceStart),
+                ["layer": li, "source": media[c.mediaID]?.originalURL.path ?? "", "in": round3(c.sourceStart),
                  "out": round3(c.sourceEnd), "at": round3(c.start)]
             }
         }
@@ -480,7 +485,7 @@ enum Commands {
             "timelineDuration": round3(total), "outputDuration": round3(outDuration),
             "silenceCuts": silenceCuts, "removedBySilence": round3(silenceRemoved),
             "segments": segments(loaded.layers, loaded.media), "format": loaded.format.formatSummary,
-            "formatFrom": loaded.format.url.path, "dryRun": a.has("--dry-run"), "output": output.path,
+            "formatFrom": loaded.format.originalURL.path, "dryRun": a.has("--dry-run"), "output": output.path,
         ]
         let text = String(format: "%d layer(s), %.2f s%@", loaded.layers.count, outDuration,
                           silenceCuts > 0 ? String(format: " (%d silent parts removed, %.2f s)", silenceCuts, silenceRemoved) : "")
@@ -509,15 +514,15 @@ enum Commands {
             url = URL(fileURLWithPath: (r as NSString).expandingTildeInPath).standardizedFileURL
         } else {
             let ext = containers.contains(format.fileExtension) ? format.fileExtension : "mov"
-            url = format.url.deletingLastPathComponent()
-                .appendingPathComponent(format.url.deletingPathExtension().lastPathComponent + " (edited)." + ext)
+            url = format.originalURL.deletingLastPathComponent()
+                .appendingPathComponent(format.originalURL.deletingPathExtension().lastPathComponent + " (edited)." + ext)
         }
         let ext = url.pathExtension.lowercased()
         guard containers.contains(ext) else {
             throw CLIError.usage("The output must end in .mp4, .mov or .m4v (got '\(url.lastPathComponent)').")
         }
         let real = url.resolvingSymlinksInPath().path
-        if sources.contains(where: { $0.url.resolvingSymlinksInPath().path == real }) {
+        if sources.contains(where: { $0.originalURL.resolvingSymlinksInPath().path == real }) {
             throw CLIError.usage("The output can't be one of the inputs: \(url.path)")
         }
         guard FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path) else {

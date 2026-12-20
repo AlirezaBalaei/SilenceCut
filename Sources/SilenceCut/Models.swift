@@ -183,6 +183,9 @@ struct AudioInfo {
 
 final class MediaItem: Identifiable, @unchecked Sendable {
     let id = UUID()
+    /// The file the user imported. Kept for display, default export names and project files.
+    let originalURL: URL
+    /// What AVFoundation reads: `originalURL`, or a cached MP4 made from it (see `MediaSource`).
     let url: URL
     let asset: AVURLAsset
     let duration: Double
@@ -196,11 +199,18 @@ final class MediaItem: Identifiable, @unchecked Sendable {
     var thumbnails: [NSImage] = []
     var thumbInterval: Double = 1
 
-    var name: String { url.lastPathComponent }
+    /// True when the imported container (MKV, WebM, …) was converted to a cached MP4.
+    var isConverted: Bool { url != originalURL }
+
+    var name: String { originalURL.lastPathComponent }
+    /// The container an export is written in (MP4 for converted sources).
     var fileExtension: String { url.pathExtension.lowercased() }
+    /// The container of the imported file, as shown in the UI ("MKV").
+    var sourceExtension: String { originalURL.pathExtension.lowercased() }
     var displaySize: CGSize { video?.uprightSize ?? CGSize(width: 16, height: 9) }
 
-    private init(url: URL, asset: AVURLAsset, duration: Double, video: VideoInfo?, audio: AudioInfo?) {
+    private init(originalURL: URL, url: URL, asset: AVURLAsset, duration: Double, video: VideoInfo?, audio: AudioInfo?) {
+        self.originalURL = originalURL
         self.url = url
         self.asset = asset
         self.duration = duration
@@ -229,8 +239,9 @@ final class MediaItem: Identifiable, @unchecked Sendable {
         return m
     }
 
-    static func load(url: URL) async throws -> MediaItem {
-        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    static func load(url: URL, status: @escaping @Sendable (String) -> Void = { _ in }) async throws -> MediaItem {
+        let prepared = try await MediaSource.prepare(url, status: status)
+        let asset = AVURLAsset(url: prepared.playable, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let duration = try await asset.load(.duration).seconds
         let vTrack = try await asset.loadTracks(withMediaType: .video).first
         let aTrack = try await asset.loadTracks(withMediaType: .audio).first
@@ -239,7 +250,7 @@ final class MediaItem: Identifiable, @unchecked Sendable {
         }
         let video = try await vTrack.asyncMap(loadVideo)
         let audio = try await aTrack.asyncMap(loadAudio)
-        return MediaItem(url: url, asset: asset, duration: duration, video: video, audio: audio)
+        return MediaItem(originalURL: url, url: prepared.playable, asset: asset, duration: duration, video: video, audio: audio)
     }
 
     private static func loadVideo(_ t: AVAssetTrack) async throws -> VideoInfo {

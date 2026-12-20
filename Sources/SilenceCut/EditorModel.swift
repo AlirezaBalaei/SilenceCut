@@ -149,7 +149,9 @@ final class EditorModel {
         var loaded: [MediaItem] = []
         for url in urls {
             do {
-                let item = try await MediaItem.load(url: url)
+                let item = try await MediaItem.load(url: url) { message in
+                    Task { @MainActor in self.setStatus(message) }
+                }
                 media[item.id] = item
                 mediaOrder.append(item.id)
                 loaded.append(item)
@@ -657,8 +659,8 @@ final class EditorModel {
         pause()
         let ext = project.fileExtension.isEmpty ? "mov" : project.fileExtension
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = project.url.deletingPathExtension().lastPathComponent + " (edited)." + ext
-        panel.directoryURL = project.url.deletingLastPathComponent()
+        panel.nameFieldStringValue = project.originalURL.deletingPathExtension().lastPathComponent + " (edited)." + ext
+        panel.directoryURL = project.originalURL.deletingLastPathComponent()
         panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .movie]
         panel.message = "Exports with the same settings as \(project.name): \(project.formatSummary)"
         guard panel.runModal() == .OK, let url = panel.url else { return }

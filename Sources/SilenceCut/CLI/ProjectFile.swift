@@ -196,12 +196,12 @@ enum ProjectIO {
     /// Writes the timeline as a project file (absolute source paths).
     static func save(layers: [Layer], media: [UUID: MediaItem], format: MediaItem, to url: URL) throws {
         let p = ProjectFile(
-            version: 1, formatFrom: format.url.path, closeGaps: nil,
+            version: 1, formatFrom: format.originalURL.path, closeGaps: nil,
             layers: layers.map { l in
                 ProjectLayer(name: l.name, muted: l.muted ? true : nil, hidden: l.hidden ? true : nil,
                              clips: l.clips.sorted { $0.start < $1.start }.compactMap { c in
                                  guard let m = media[c.mediaID] else { return nil }
-                                 return ProjectClip(source: m.url.path, in: TimeValue(c.sourceStart),
+                                 return ProjectClip(source: m.originalURL.path, in: TimeValue(c.sourceStart),
                                                     out: TimeValue(c.sourceEnd), at: TimeValue(c.start))
                              })
             })

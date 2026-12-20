@@ -14,7 +14,9 @@ enum Manual {
     channels, audio bitrate and container (.mp4, .mov, .m4v). The video is re-encoded at the source bitrate
     because of the cuts, so it is not a bit-for-bit copy.
 
-    Requirements: macOS 14 or later. Input: files macOS can play (MP4, MOV, M4V, …; not MKV or WebM).
+    Requirements: macOS 14 or later. Input: any video macOS can play (MP4, MOV, M4V, …), plus MKV, WebM
+    and other containers ffmpeg can read (ffmpeg is used to remux or convert those once into a cached MP4;
+    install it with `brew install ffmpeg`). Exports are always .mp4, .mov or .m4v.
 
     ## Contents
 

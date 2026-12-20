@@ -1,6 +1,6 @@
 # silencecut manual
 
-`silencecut` (version 1.1.0) is the command-line tool of [SilenceCut](https://github.com/AlirezaBalaei/SilenceCut).
+`silencecut` (version 1.2.0) is the command-line tool of [SilenceCut](https://github.com/AlirezaBalaei/SilenceCut).
 It removes the silent parts of videos and makes timeline edits (split, delete, move, layers, close gaps)
 without a user interface. It uses the same engine as the macOS app, so results match it exactly.
 
@@ -9,7 +9,9 @@ frame rate, bitrate, profile, rotation, colour tags, audio codec (AAC, HE-AAC, A
 channels, audio bitrate and container (.mp4, .mov, .m4v). The video is re-encoded at the source bitrate
 because of the cuts, so it is not a bit-for-bit copy.
 
-Requirements: macOS 14 or later. Input: files macOS can play (MP4, MOV, M4V, …; not MKV or WebM).
+Requirements: macOS 14 or later. Input: any video macOS can play (MP4, MOV, M4V, …), plus MKV, WebM
+and other containers ffmpeg can read (ffmpeg is used to remux or convert those once into a cached MP4;
+install it with `brew install ffmpeg`). Exports are always .mp4, .mov or .m4v.
 
 ## Contents
 

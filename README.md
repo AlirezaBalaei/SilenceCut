@@ -7,6 +7,7 @@ plus a **command-line tool** (`silencecut`) so scripts and AI agents can do the 
 - **Remove silent parts** of a clip or a whole layer, keeping a margin of silence before and after speech (set in Settings)
 - **Split**, move, trim and delete parts; **close gaps** one at a time or all at once in a layer
 - **One-click export** that keeps the original video's settings: codec, resolution, frame rate, bitrate, rotation and audio format
+- **MKV, WebM and other containers macOS can't play** open too: they are converted once with ffmpeg and edited like any other file
 
 ## Download
 
@@ -53,6 +54,10 @@ on stderr. Use `detect` to tune `--threshold` before exporting, and `--dry-run -
 Build with the Xcode Command Line Tools: `./build.sh` creates `build/SilenceCut.app` and `build/silencecut`.
 `./build.sh --install` copies the app to /Applications, `./build.sh --install-cli` copies the command-line tool to /usr/local/bin.
 
+**MKV, WebM and other containers macOS can't play** are first converted to MP4 in a cache folder with
+[ffmpeg](https://ffmpeg.org) (`brew install ffmpeg`), then edited like any other file. The original is never touched,
+and exports are always .mp4/.mov/.m4v.
+
 | Action | How |
 |---|---|
 | Import | ⌘I, toolbar, or drop files on the window / timeline / Dock icon |
@@ -64,7 +69,7 @@ Build with the Xcode Command Line Tools: `./build.sh` creates `build/SilenceCut.
 | Play / step | Space, ← / → (⇧ for 1 s) |
 | Zoom | ⌘= / ⌘- / ⌘0, pinch, or ⌥-scroll |
 | Settings | ⌘, — silence threshold, minimum silence, margin before/after speech, close gaps |
-| Export | ⌘E — same codec, resolution, frame rate, bitrate, rotation, colour, audio format and container as the first imported video |
+| Export | ⌘E — same codec, resolution, frame rate, bitrate, rotation, colour and audio format as the first imported video; MKV/WebM sources export as MP4 |
 
 ## Android
 

@@ -1,6 +1,6 @@
 import Foundation
 
-let cliVersion = "1.1.0"
+let cliVersion = "1.2.0"
 
 enum CLIError: Error {
     /// Wrong command line (exit 2).
